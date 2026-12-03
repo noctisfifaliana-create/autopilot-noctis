@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 PRESETS: Dict[str, Dict[str, Any]] = {
     **legacy_export_presets(),
     "1080p60": {"label": "1080p60", "w": 1920, "h": 1080, "layout": "fit", "fps": 60, "max_sec": None},
+    "shorts_60": {"label": "Shorts 60fps", "w": 1080, "h": 1920, "layout": "crop", "fps": 60, "max_sec": 180},
 }
 
 _jobs: Dict[str, Dict[str, Any]] = {}

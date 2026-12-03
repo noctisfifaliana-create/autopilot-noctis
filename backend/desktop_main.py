@@ -19,7 +19,10 @@ from fastapi import FastAPI
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-app_data_dir = Path(os.getenv("AUTOCLIP_APP_DIR", "~/Library/Application Support/AutoClip")).expanduser()
+from backend.core.path_utils import get_default_app_dir
+
+_env_app_dir = os.getenv("AUTOCLIP_APP_DIR")
+app_data_dir = Path(_env_app_dir).expanduser() if _env_app_dir else get_default_app_dir()
 app_data_dir.mkdir(parents=True, exist_ok=True)
 (app_data_dir / "logs").mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("AUTOCLIP_APP_DIR", str(app_data_dir))

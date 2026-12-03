@@ -126,8 +126,9 @@ class LLMManager:
         except Exception as e:  # noqa: BLE001
             logger.warning(f"无法通过 path_utils 定位 settings.json，回退到旧逻辑: {sanitize_exception_text(e)}")
         
-        # 优先使用默认的用户目录（macOS）- 客户端配置位置
-        default_app_dir = Path.home() / "Library" / "Application Support" / "AutoClip"
+        # Fallback to platform-native desktop app directory
+        from .path_utils import get_default_app_dir
+        default_app_dir = get_default_app_dir()
         default_settings = default_app_dir / "settings.json"
         if default_settings.exists():
             return default_settings

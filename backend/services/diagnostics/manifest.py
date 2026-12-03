@@ -249,7 +249,7 @@ def validate_manifest(manifest: dict) -> list[str]:
     scanned = dict(manifest) if isinstance(manifest, dict) else {}
     scanned.pop("source_link", None)
     blob = json.dumps(scanned, ensure_ascii=False, sort_keys=True)
-    if re.search(r"sk-|Bearer |api[_-]?key\s*[:=]|/[Uu]sers/|\\\\Users\\\\|https?://\S+\?", blob):
+    if re.search(r"sk-|Bearer |api[_-]?key\s*[:=]|/[Uu]sers/|/home/|\\\\Users\\\\|[A-Za-z]:\\\\|https?://\S+\?", blob):
         problems.append("secret_or_path")
     return problems
 

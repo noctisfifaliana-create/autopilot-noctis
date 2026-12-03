@@ -11,11 +11,13 @@ from celery import Celery
 from pathlib import Path
 
 from backend.core.log_redaction import install_celery_log_redaction
+from backend.core.path_utils import get_default_app_dir
 
 install_celery_log_redaction()
 
 # 文件系统 broker + sqlite backend（示例）
-app_dir = Path(os.getenv("AUTOCLIP_APP_DIR", "~/Library/Application Support/AutoClip")).expanduser()
+_env_app_dir = os.getenv("AUTOCLIP_APP_DIR")
+app_dir = Path(_env_app_dir).expanduser() if _env_app_dir else get_default_app_dir()
 app_dir.mkdir(parents=True, exist_ok=True)
 
 # 创建Celery目录

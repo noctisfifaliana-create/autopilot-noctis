@@ -1,0 +1,22 @@
+@import url("../../fonts/preview/faces.css");
+
+@font-face {
+  font-family: "Noto Sans CJK SC";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../../fonts/NotoSansSC.ttf") format("truetype");
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 1080px;
+  height: 1920px;
+  background: transparent;
+  overflow: hidden;
+  font-family: "Inter", "Noto Sans CJK SC", sans-serif;
+}
+#stage {
+  width: 1080px;
+  height: 1920px;
+}

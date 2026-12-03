@@ -35,8 +35,12 @@ def test_slice_srt_shifts_to_zero():
 
 def test_list_presets_has_vertical_and_horizontal():
     from backend.services.publish_export import list_presets
-    keys = {p["key"] for p in list_presets()}
-    assert keys == {"douyin", "xiaohongshu", "shorts", "bilibili", "original", "1080p60"}
+    by_key = {p["key"]: p for p in list_presets()}
+    assert set(by_key) == {"douyin", "xiaohongshu", "shorts", "shorts_60", "bilibili", "original", "1080p60"}
+    assert by_key["shorts_60"]["w"] == 1080
+    assert by_key["shorts_60"]["h"] == 1920
+    assert by_key["shorts_60"]["fps"] == 60
+    assert by_key["shorts_60"]["max_sec"] == 180
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="本机没有 ffmpeg")

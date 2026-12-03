@@ -4,10 +4,23 @@
 """
 
 import os
+import platform
 from pathlib import Path
 from typing import Optional
 
 DESKTOP_TRUE_VALUES = {"1", "true", "yes", "on"}
+
+
+def get_default_app_dir() -> Path:
+    """Return the platform-native desktop data directory (matching Tauri's app_dir)."""
+    system = platform.system()
+    if system == "Darwin":
+        return Path.home() / "Library" / "Application Support" / "AutoClip"
+    if system == "Windows":
+        base = os.getenv("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+        return Path(base) / "AutoClip"
+    xdg = os.getenv("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(xdg) / "AutoClip"
 
 
 def is_desktop_mode() -> bool:
@@ -39,8 +52,8 @@ def get_data_directory() -> Path:
     if configured_data_dir:
         data_dir = Path(configured_data_dir).expanduser()
     elif is_desktop_mode():
-        app_dir = os.getenv("AUTOCLIP_APP_DIR", "~/Library/Application Support/AutoClip")
-        data_dir = Path(app_dir).expanduser()
+        app_dir = os.getenv("AUTOCLIP_APP_DIR")
+        data_dir = Path(app_dir).expanduser() if app_dir else get_default_app_dir()
     else:
         # 统一使用项目根目录下的data目录，与config.py保持一致
         data_dir = get_project_root() / "data"
