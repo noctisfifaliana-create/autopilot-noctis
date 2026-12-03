@@ -577,7 +577,7 @@ function Editor({ projectId, draftId }: { projectId: string; draftId: string }) 
         <button className="ac-back" onClick={() => navigate(`/project/${projectId}`)}>{t('‹ 返回项目')}</button>
         <div className="ac-empty">
           <b>{loading ? t('加载成片草稿…') : t('无法打开草稿')}</b>
-          {loadError || (!loading && t('草稿不存在或已移除'))}
+          {loadError ? t(loadError) : (!loading && t('草稿不存在或已移除'))}
           <Btn onClick={refresh}>{t('重试')}</Btn>
         </div>
       </div>

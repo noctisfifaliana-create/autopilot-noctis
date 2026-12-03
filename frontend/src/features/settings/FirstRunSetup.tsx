@@ -262,7 +262,7 @@ export default function FirstRunSetup({ onStatus, openRequest = 0 }: { onStatus?
             onChange={value => m.update({ analysis: { connection_id: main.id, model: value, capability: 'auto', model_source: 'user' } })} />
             <Btn size="sm" disabled={m.saving || !model?.trim()} onClick={() => void saveConnection(true)}>{t('连接并保存')}</Btn>
           </details>}
-          {m.error && <p className="studio-error" role="alert">{m.error}</p>}
+          {m.error && <p className="studio-error" role="alert">{t(m.error)}</p>}
         </> : <>
           <div className="ac-choice-list" role="radiogroup" aria-label={t('选择 AI 服务商')}>
             {choices.map(id => {
@@ -309,7 +309,7 @@ export default function FirstRunSetup({ onStatus, openRequest = 0 }: { onStatus?
               )}
             </div>
           </div>}
-          {m.error && <p className="studio-error" role="alert">{m.error}</p>}
+          {m.error && <p className="studio-error" role="alert">{t(m.error)}</p>}
           <p className="ac-note">{t('可随时在设置中更换')}</p>
           {choice === 'other' && <p className="ac-note"><button type="button" className="ac-link-button" onClick={goSettings}>{t('去设置选择其他服务商')}</button></p>}
         </>}

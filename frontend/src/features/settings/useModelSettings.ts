@@ -656,7 +656,7 @@ export function useModelSettings(placement: Placement = 'settings_model', requir
       if ((e as { name?: string })?.name === 'CanceledError' || (e as { code?: string })?.code === 'ERR_CANCELED') {
         finish('failed', { reason: 'cancelled' })
       } else {
-        finish('failed', {}, e); message.error(errorText(e))
+        finish('failed', {}, e); message.error(t(errorText(e)))
       }
     }
     finally {
@@ -787,7 +787,7 @@ export function useModelSettings(placement: Placement = 'settings_model', requir
     } catch (e) {
       if ((e as { name?: string })?.name === 'AbortError' || controller.signal.aborted) return
       finish('failed', {}, e)
-      message.error(errorText(e))
+      message.error(t(errorText(e)))
     } finally {
       if (trialAbortRef.current === controller) trialAbortRef.current = null
       setTesting(false)

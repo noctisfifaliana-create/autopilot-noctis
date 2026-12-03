@@ -166,7 +166,7 @@ async def start_upload_post_publish(project_id: str, clip_id: str, body: Publish
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     if body.preset and body.preset not in PRESETS:
-        raise HTTPException(status_code=400, detail=f"未知预设: {body.preset}（可选 {', '.join(PRESETS)}）")
+        raise HTTPException(status_code=400, detail=f"未知预设: {body.preset}")
     cfg = up.load_config()
     if not cfg.configured:
         raise HTTPException(status_code=400, detail="没有配置 Upload-Post API Key（PUT /publish/upload-post/config 或环境变量 UPLOAD_POST_API_KEY）")

@@ -93,7 +93,7 @@ export default function ModelPicker({ role, model, capability, connection, list,
       {actions}
       {stale && <Btn variant="text" size="sm" onClick={onRefresh}>{t('刷新')}</Btn>}
     </div>}
-    {(listError || warning) && <p className="ac-note ac-note--error">{listError || warning}</p>}
+    {(listError || warning) && <p className="ac-note ac-note--error">{listError ? t(listError) : warning}</p>}
     {unknownCapability && onCapability && <Select aria-label={t('自定义模型类型')} style={{ width: '100%', marginTop: 8 }} value={capability || 'auto'}
       options={[{ value: 'auto', label: t('自动识别') }, { value: 'multimodal', label: t('多模态') }, { value: 'text', label: t('仅文字') }]} onChange={onCapability} />}
     {gateWarn && (

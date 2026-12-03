@@ -217,7 +217,7 @@ export const SimpleProgressDisplay: React.FC<SimpleProgressDisplayProps> = ({
       />
       {message && (
         <Text type="secondary" style={{ fontSize: '11px', display: 'block', marginTop: '4px' }}>
-          {message}
+          {t(message)}
         </Text>
       )}
     </div>

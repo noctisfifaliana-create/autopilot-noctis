@@ -36,6 +36,6 @@ export default function LocalModelPrepare({
         </div>
         : <Btn size="sm" disabled={disabled} onClick={onPrepare}>{t('准备模型')}</Btn>}
     </Row>
-    {!!error && <p className="ac-note" role="alert">{error}</p>}
+    {!!error && <p className="ac-note" role="alert">{t(error)}</p>}
   </>
 }

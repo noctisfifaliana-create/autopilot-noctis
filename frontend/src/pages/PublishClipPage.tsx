@@ -565,7 +565,7 @@ export function PublishClip({ projectId, clipId, search, preparedPost }: { proje
                       </Btn>
                       <Btn size="sm" onClick={() => navigate('/settings?section=cover')}>{t("封面设置")}</Btn>
                     </div>
-                    {coverHint && <p style={{ margin: 0, color: 'var(--ac-sub)', fontSize: 12.5 }}>{coverHint}</p>}
+                    {coverHint && <p style={{ margin: 0, color: 'var(--ac-sub)', fontSize: 12.5 }}>{t(coverHint)}</p>}
                     {cover?.method === 'frame' && !coverHint && (
                       <p style={{ margin: 0, color: 'var(--ac-sub)', fontSize: 12.5 }}>{t("当前是截帧封面")}</p>
                     )}
@@ -615,7 +615,7 @@ export function PublishClip({ projectId, clipId, search, preparedPost }: { proje
               })}
             </div>
           )}
-          {error && <p role="alert" style={{ marginTop: 12, color: 'var(--ac-error)', fontSize: 13 }}>{error}</p>}
+          {error && <p role="alert" style={{ marginTop: 12, color: 'var(--ac-error)', fontSize: 13 }}>{t(error)}</p>}
 
           {ready && (
             <div className="publish-submit">

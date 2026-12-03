@@ -269,7 +269,7 @@ const PublishSettings: React.FC = () => {
           </Row>
         </div>
       </Section>
-      {error && <p style={{ marginTop: 12, color: 'var(--ac-error)', fontSize: 13 }}>{error}</p>}
+      {error && <p style={{ marginTop: 12, color: 'var(--ac-error)', fontSize: 13 }}>{t(error)}</p>}
     </>
   )
 }

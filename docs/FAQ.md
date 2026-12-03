@@ -1,6 +1,6 @@
 # 常见问题与排错
 
-[English](FAQ.en.md) · [安装指南](USER_INSTALLATION_GUIDE.md) · [返回首页](../README.md)
+[English](FAQ.en.md) · [Français](FAQ.fr.md) · [安装指南](USER_INSTALLATION_GUIDE.md) · [返回首页](../README.md)
 
 ## 费用、模型与数据
 

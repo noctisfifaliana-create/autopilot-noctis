@@ -1,6 +1,6 @@
 # 安装与第一次出片
 
-[English](USER_INSTALLATION_GUIDE.en.md) · [返回首页](../README.md) · [排错指南](FAQ.md)
+[English](USER_INSTALLATION_GUIDE.en.md) · [Français](USER_INSTALLATION_GUIDE.fr.md) · [返回首页](../README.md) · [排错指南](FAQ.md)
 
 ## 选择使用方式
 

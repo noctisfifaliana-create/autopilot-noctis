@@ -1,6 +1,6 @@
 # Docker 部署与排错
 
-[English](DOCKER.en.md) · [返回首页](../README.md) · [常见问题](FAQ.md)
+[English](DOCKER.en.md) · [Français](DOCKER.fr.md) · [返回首页](../README.md) · [常见问题](FAQ.md)
 
 适合 Linux、Intel Mac、服务器或希望使用 Web 界面的用户。需要 Docker 和 Docker Compose v2；命令使用 `docker compose`。视频、模型、缓存和导出文件会占用额外磁盘，按素材规模预留空间。
 

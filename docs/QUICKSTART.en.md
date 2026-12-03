@@ -2,6 +2,8 @@
 
 > AutoClip is a **free, open-source desktop app** for macOS and Windows. It runs locally on your computer (not a web clipper, no monthly subscription, no paid setup service needed). Follow these 3 steps to get your first ready-to-post clips in 2 minutes.
 
+English · [Français](QUICKSTART.fr.md)
+
 ---
 
 ## Step 1: Download & Install the Desktop App

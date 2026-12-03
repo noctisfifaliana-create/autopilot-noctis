@@ -216,7 +216,7 @@ export default function ImportSetupCard({ onExample, exampleBusy = false, keptMa
     {step === 'connect' && <div>
       <p className="studio-muted">{t('自动匹配剪辑、画面理解、转写和封面模型。有云端转写时，音频会发送给这家服务商。')}</p>
       <p className="studio-muted">{preset?.short}</p>
-      {connect.error && <p className="studio-error" role="alert">{connect.error}</p>}
+      {connect.error && <p className="studio-error" role="alert">{t(connect.error)}</p>}
     </div>}
     {keptMaterial && <p className="studio-muted">{t('刚才的链接或文件会留着，连上之后可以继续导入。')}</p>}
     <div className="ac-import-setup-foot">

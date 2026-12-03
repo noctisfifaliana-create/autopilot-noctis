@@ -220,7 +220,7 @@ export default function AIModelSettings({ requestedSection, requestedProvider = 
   }
   const closeProvider = () => setSelectedId(null)
 
-  if (!settings) return <Section title={t('settings.providers.title')}><p className="ac-note">{m.error || t('加载中…')}</p>{m.error && <Btn onClick={() => void m.load()}>{t('重试')}</Btn>}</Section>
+  if (!settings) return <Section title={t('settings.providers.title')}><p className="ac-note">{m.error ? t(m.error) : t('加载中…')}</p>{m.error && <Btn onClick={() => void m.load()}>{t('重试')}</Btn>}</Section>
   const save = async () => {
     const patch = cloudTranscriptionSavePatch(cloudPending.current, settings, m.lists)
     if (returnToImport && requestedProvider === 'cloud' && !patch?.transcription && settings.transcription?.provider !== 'cloud') return false
@@ -316,7 +316,7 @@ export default function AIModelSettings({ requestedSection, requestedProvider = 
     })}
     {needsCloudModel && <p className="ac-note">{t('连接支持语音识别的服务商后，即可继续导入。')}</p>}
     {!m.error && failed && <p role="alert" className="studio-error">{failureHint}</p>}
-    {m.error && <p className="studio-error" role="alert">{m.error}</p>}
+    {m.error && <p className="studio-error" role="alert">{t(m.error)}</p>}
     {m.conflicted && <Btn size="sm" onClick={() => void m.load()}>{t('放弃本页更改并重新载入')}</Btn>}
     <div className="ac-savebar">
       <StatusDot tone={m.dirty ? 'muted' : failed ? 'error' : 'ok'} label={m.dirty ? t('有未保存的更改') : settings.saved ? t('设置已保存') : t('首次使用，保存后生效')} />

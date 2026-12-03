@@ -263,7 +263,7 @@ export default function TemplateCloneModal({ open, previewFile, onClose, onSaved
               />
             </div>
 
-            {error ? <div className="ac-clone-err">{error}</div> : null}
+            {error ? <div className="ac-clone-err">{t(error)}</div> : null}
           </div>
 
           <div className="ac-clone-foot">
@@ -314,7 +314,7 @@ export default function TemplateCloneModal({ open, previewFile, onClose, onSaved
                   <span>{t('editing_style.clone.step_render')}</span>
                 </li>
               </ol>
-              {error ? <div className="ac-clone-err" style={{ marginTop: 14 }}>{error}</div> : null}
+              {error ? <div className="ac-clone-err" style={{ marginTop: 14 }}>{t(error)}</div> : null}
             </div>
             <div className="ac-clone-save-bar">
               <span />
@@ -441,7 +441,7 @@ export default function TemplateCloneModal({ open, previewFile, onClose, onSaved
                 </div>
               </div>
 
-              {error ? <div className="ac-clone-err">{error}</div> : null}
+              {error ? <div className="ac-clone-err">{t(error)}</div> : null}
             </div>
 
             <div className="ac-clone-save-bar">

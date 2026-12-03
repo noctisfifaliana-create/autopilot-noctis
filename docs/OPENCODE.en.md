@@ -1,5 +1,7 @@
 # Connect AutoClip to opencode CLI (MCP)
 
+English · [Français](OPENCODE.fr.md)
+
 [opencode](https://opencode.ai) is a terminal AI agent. Register AutoClip as a local MCP server and you can
 point opencode at a video path — it will call AutoClip to clip highlights, export vertical videos, and publish.
 

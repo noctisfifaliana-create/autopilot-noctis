@@ -186,7 +186,7 @@ export default function ExportCover({ projectId, job, variant, coverStamp = 0, o
         {times.map(at => <option key={at} value={at}>{at.toFixed(2)} s</option>)}</select></label>
       {askReference && design.mode === 'editorial_edit' && <label><input type="checkbox" checked={referenceOnce} onChange={e => setReferenceOnce(e.target.checked)} /> {t('仅本次将所选视频帧发送给封面模型')}</label>}
     </div>}
-    {error && <p className="studio-error" role="alert">{error}</p>}
+    {error && <p className="studio-error" role="alert">{t(error)}</p>}
   </section>
 }
 

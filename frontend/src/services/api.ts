@@ -189,8 +189,11 @@ api.interceptors.response.use(
     
     // 保持原有的错误对象结构，确保向后兼容
     if (error.response?.status === 429) {
-      const message = error.response?.data?.detail || t("系统正在处理其他项目，请稍后再试")
-      error.userMessage = message
+      const detail = error.response?.data?.detail
+      // Backend details are Chinese i18n keys; translate before showing them raw.
+      error.userMessage = typeof detail === 'string' && detail.trim()
+        ? t(detail)
+        : t("系统正在处理其他项目，请稍后再试")
     }
     else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
       error.userMessage = t("请求超时，项目可能仍在后台处理中，请稍后查看项目状态")

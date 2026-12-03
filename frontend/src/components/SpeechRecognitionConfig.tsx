@@ -67,7 +67,8 @@ const SpeechRecognitionConfig: React.FC<SpeechRecognitionConfigProps> = ({ selec
     } catch (e: any) {
       pendingModel.current = null
       setPreparing(false)
-      message.error(e?.response?.data?.detail || t("安装失败"))
+      const detail = e?.response?.data?.detail
+      message.error(typeof detail === 'string' && detail.trim() ? t(detail) : t("安装失败"))
     }
   }
 
@@ -90,7 +91,8 @@ const SpeechRecognitionConfig: React.FC<SpeechRecognitionConfigProps> = ({ selec
       }
       refresh()
     } catch (e: any) {
-      message.error(e?.response?.data?.detail || t("下载失败"))
+      const detail = e?.response?.data?.detail
+      message.error(typeof detail === 'string' && detail.trim() ? t(detail) : t("下载失败"))
     }
   }
 

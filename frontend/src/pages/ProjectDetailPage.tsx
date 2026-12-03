@@ -269,7 +269,7 @@ const ProjectDetailPage: React.FC = () => {
     try {
       const draft = await studioApi.create(id!, clipIds, title, true)
       navigate(`/project/${id}/studio/${draft.id}`)
-    } catch (e) { message.error(errorText(e)) }
+    } catch (e) { message.error(t(errorText(e))) }
   }
 
   const getSortedClips = () => {
@@ -291,7 +291,7 @@ const ProjectDetailPage: React.FC = () => {
       <div className="ac-page">
         <div className="ac-empty">
           <b>{t("加载失败")}</b>
-          {error || t("项目不存在")}
+          {error ? t(error) : t("项目不存在")}
           <div style={{ marginTop: 16 }}>
             <Btn size="sm" onClick={() => navigate('/')}>{t("返回首页")}</Btn>
           </div>

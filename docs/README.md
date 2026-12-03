@@ -15,12 +15,13 @@
 
 ## 安装与使用
 
-| 内容 | 中文 | English |
-| --- | --- | --- |
-| 安装与第一次出片 | [安装指南](USER_INSTALLATION_GUIDE.md) | [Installation](USER_INSTALLATION_GUIDE.en.md) |
-| 费用、字幕、模型与排错 | [常见问题](FAQ.md) | [FAQ](FAQ.en.md) |
-| Docker 部署与备份 | [Docker](DOCKER.md) | [Docker](DOCKER.en.md) |
-| 隐私说明 | [中文](PRIVACY.md) | [English](PRIVACY.en.md) |
+| 内容 | 中文 | English | Français |
+| --- | --- | --- | --- |
+| 安装与第一次出片 | [安装指南](USER_INSTALLATION_GUIDE.md) | [Installation](USER_INSTALLATION_GUIDE.en.md) | [Installation](USER_INSTALLATION_GUIDE.fr.md) |
+| 费用、字幕、模型与排错 | [常见问题](FAQ.md) | [FAQ](FAQ.en.md) | [FAQ](FAQ.fr.md) |
+| Docker 部署与备份 | [Docker](DOCKER.md) | [Docker](DOCKER.en.md) | [Docker](DOCKER.fr.md) |
+| 隐私说明 | [中文](PRIVACY.md) | [English](PRIVACY.en.md) | [Français](PRIVACY.fr.md) |
+| 2 分钟快速上手 | [快速上手](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) | [Démarrage rapide](QUICKSTART.fr.md) |
 
 ## 开发与进阶
 
@@ -28,7 +29,7 @@
 - [源码 Web 服务启动](STARTUP_GUIDE.md)
 
 - [CLI、MCP 与本地模型](CLI_AND_MCP.md)（中文）
-- [opencode CLI 接入（MCP 一键注册）](OPENCODE.md)（中文 · [English](OPENCODE.en.md)）
+- [opencode CLI 接入（MCP 一键注册）](OPENCODE.md)（中文 · [English](OPENCODE.en.md) · [Français](OPENCODE.fr.md)）
 - [AI 模型与本地转写配置](AI_MODEL_CONFIGURATION.md)（中文）
 - [密钥引导与 autoclip://](KEY_GUIDE.md)（中文）
 - [发版前服务商端到端门槛](PROVIDER_E2E_GATE.md)（Environment、分层 live、用例库、¥300 月顶）

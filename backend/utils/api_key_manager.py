@@ -1,144 +1,226 @@
 """
-API密钥管理系统 - 提供安全的密钥存储、验证和轮换功能
+API key manager: encrypted local storage, validation and rotation.
+
+The store is encrypted with a key derived from a master password. The master
+password comes from ``AUTO_CLIPS_MASTER_PASSWORD`` when set; the development
+password is used only when ``AUTO_CLIPS_DEV_MODE`` is set. Otherwise a random
+machine-local secret is created next to the store, so the desktop app works
+without asking the user to manage one more password while still keeping the
+keys unreadable to a copied ``keys.enc`` file.
+
+The manager is created lazily: importing this module must never fail because
+the environment is not configured yet.
 """
-import os
+
+from __future__ import annotations
+
+import base64
 import json
-import hashlib
 import logging
+import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any, List
-from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional
+
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-import base64
 
-from .error_handler import ConfigurationError, APIError, ValidationError
+from .error_handler import ConfigurationError, ValidationError
 
 logger = logging.getLogger(__name__)
 
+# Salt used by releases before the salt was randomized. Kept only so existing
+# stores remain readable; new stores always get a random per-install salt.
+_LEGACY_SALT = b"auto_clips_salt"
+_SALT_FILE = "kdf_salt"
+_MACHINE_KEY_FILE = ".master_key"
+_KDF_ITERATIONS = 100_000
+
+
 class APIKeyManager:
-    """API密钥管理器"""
-    
+    """Manage API keys stored encrypted on disk."""
+
     def __init__(self, storage_path: Optional[Path] = None, master_password: Optional[str] = None):
         """
-        初始化API密钥管理器
-        
         Args:
-            storage_path: 密钥存储路径
-            master_password: 主密码，用于加密存储
+            storage_path: Directory holding the encrypted store.
+            master_password: Password used to derive the encryption key.
         """
         self.storage_path = storage_path or Path.home() / ".auto_clips" / "api_keys"
-        self.master_password = master_password or self._get_master_password()
-        self.fernet = self._create_fernet()
+        self.storage_path.mkdir(parents=True, exist_ok=True)
         self.keys_file = self.storage_path / "keys.enc"
         self.metadata_file = self.storage_path / "metadata.json"
-        
-        # 确保存储目录存在
-        self.storage_path.mkdir(parents=True, exist_ok=True)
-        
-        # 加载现有密钥
+
+        self.master_password = master_password or self._get_master_password()
+        self.fernet = self._create_fernet(self.master_password, self._load_or_create_salt())
+        self._load_error: Optional[str] = None
+
         self._load_keys()
-    
+
     def _get_master_password(self) -> str:
-        """获取主密码"""
-        # 优先从环境变量获取
+        """Resolve the master password, never failing on a fresh install."""
         master_password = os.getenv("AUTO_CLIPS_MASTER_PASSWORD")
         if master_password:
             return master_password
-        
-        # 如果没有设置，使用默认密码（仅用于开发环境）
+
         if os.getenv("AUTO_CLIPS_DEV_MODE"):
             return "dev_master_password"
-        
-        # 生产环境应该设置环境变量
-        raise ConfigurationError(
-            "未设置主密码。请设置 AUTO_CLIPS_MASTER_PASSWORD 环境变量。"
-        )
-    
-    def _create_fernet(self) -> Fernet:
-        """创建Fernet加密器"""
-        # 使用主密码生成密钥
-        salt = b'auto_clips_salt'  # 在实际应用中应该使用随机salt
+
+        # Desktop installs cannot ask the user for an extra password on every
+        # launch. A random secret stored beside the (already owner-only) key
+        # store keeps the encrypted blob useless if it is copied elsewhere.
+        machine_key_file = self.storage_path / _MACHINE_KEY_FILE
+        try:
+            secret = machine_key_file.read_text(encoding="ascii").strip()
+        except FileNotFoundError:
+            secret = ""
+        except OSError as exc:
+            raise ConfigurationError(f"Cannot read the local API key secret: {exc}") from exc
+
+        if not secret:
+            generated = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+            # Create with O_EXCL so the API process and the worker cannot each
+            # derive a different key from their own secret. Whoever wins the
+            # race, everyone re-reads the persisted value.
+            self._create_secret_exclusive(machine_key_file, generated.encode("ascii"))
+            try:
+                secret = machine_key_file.read_text(encoding="ascii").strip()
+            except OSError as exc:
+                raise ConfigurationError(f"Cannot read the local API key secret: {exc}") from exc
+            if not secret:
+                raise ConfigurationError("The local API key secret file is empty")
+            logger.warning(
+                "AUTO_CLIPS_MASTER_PASSWORD is not set; using the machine-local secret at %s",
+                machine_key_file,
+            )
+        return secret
+
+    def _load_or_create_salt(self) -> bytes:
+        """Return the KDF salt, creating one and preserving legacy stores."""
+        salt_file = self.storage_path / _SALT_FILE
+        try:
+            salt = salt_file.read_bytes()
+        except FileNotFoundError:
+            salt = b""
+        except OSError as exc:
+            raise ConfigurationError(f"Cannot read the API key salt: {exc}") from exc
+
+        if len(salt) >= 16:
+            return salt
+
+        if self.keys_file.exists():
+            # Existing store: keep decryptable with the historical salt rather
+            # than re-encrypting during the upgrade.
+            self._write_secret(salt_file, _LEGACY_SALT)
+            logger.warning("Existing API key store uses the legacy fixed salt; new installs use a random one")
+            return _LEGACY_SALT
+
+        salt = os.urandom(32)
+        if not self._create_secret_exclusive(salt_file, salt):
+            # Another process created the salt between the read and here.
+            try:
+                salt = salt_file.read_bytes()
+            except OSError as exc:
+                raise ConfigurationError(f"Cannot read the API key salt: {exc}") from exc
+            if len(salt) < 16:
+                raise ConfigurationError("The API key salt file is invalid")
+        return salt
+
+    @staticmethod
+    def _create_fernet(master_password: str, salt: bytes) -> Fernet:
         kdf = PBKDF2HMAC(
             algorithm=hashes.SHA256(),
             length=32,
             salt=salt,
-            iterations=100000,
+            iterations=_KDF_ITERATIONS,
         )
-        key = base64.urlsafe_b64encode(kdf.derive(self.master_password.encode()))
+        key = base64.urlsafe_b64encode(kdf.derive(master_password.encode("utf-8")))
         return Fernet(key)
-    
-    def _load_keys(self):
-        """加载存储的密钥"""
+
+    def _load_keys(self) -> None:
+        """Load stored keys, remembering failures so saves cannot erase them."""
         self.keys: Dict[str, Dict[str, Any]] = {}
-        
+
         if self.keys_file.exists():
             try:
-                with open(self.keys_file, 'rb') as f:
-                    encrypted_data = f.read()
-                    decrypted_data = self.fernet.decrypt(encrypted_data)
-                    self.keys = json.loads(decrypted_data.decode())
-                logger.info(f"成功加载 {len(self.keys)} 个API密钥")
-            except Exception as e:
-                logger.warning(f"加载API密钥失败: {e}")
-                self.keys = {}
-        
-        # 加载元数据
+                encrypted_data = self.keys_file.read_bytes()
+                decrypted_data = self.fernet.decrypt(encrypted_data)
+                self.keys = json.loads(decrypted_data.decode("utf-8"))
+                logger.info("Loaded %d API keys", len(self.keys))
+            except Exception as exc:  # noqa: BLE001 - any failure leaves the store unreadable
+                # InvalidToken has an empty str(); the flag must still be truthy.
+                self._load_error = str(exc) or exc.__class__.__name__
+                logger.error(
+                    "Could not decrypt the API key store at %s; refusing to overwrite it (%s)",
+                    self.keys_file,
+                    exc,
+                )
+
         self.metadata: Dict[str, Any] = {}
         if self.metadata_file.exists():
             try:
-                with open(self.metadata_file, 'r', encoding='utf-8') as f:
-                    self.metadata = json.load(f)
-            except Exception as e:
-                logger.warning(f"加载API密钥元数据失败: {e}")
+                self.metadata = json.loads(self.metadata_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                logger.warning("Could not load API key metadata: %s", exc)
                 self.metadata = {}
-    
-    def _save_keys(self):
-        """保存密钥到文件"""
+
+    def _save_keys(self) -> None:
+        """Encrypt and atomically save the store."""
+        if self._load_error:
+            raise ConfigurationError(
+                "The API key store could not be decrypted, so it was not overwritten. "
+                "Restore the original AUTO_CLIPS_MASTER_PASSWORD or remove the unreadable store."
+            )
         try:
-            # 加密并保存密钥
-            data = json.dumps(self.keys, ensure_ascii=False)
-            encrypted_data = self.fernet.encrypt(data.encode())
-            
-            with open(self.keys_file, 'wb') as f:
-                f.write(encrypted_data)
-            
-            # 保存元数据（不加密）
-            with open(self.metadata_file, 'w', encoding='utf-8') as f:
-                json.dump(self.metadata, f, ensure_ascii=False, indent=2)
-            
-            logger.debug("API密钥已保存")
-        except Exception as e:
-            logger.error(f"保存API密钥失败: {e}")
-            raise ConfigurationError(f"保存API密钥失败: {e}")
-    
-    def add_api_key(self, key_name: str, api_key: str, provider: str = "dashscope", 
-                   description: str = "", expires_at: Optional[datetime] = None) -> bool:
-        """
-        添加API密钥
-        
-        Args:
-            key_name: 密钥名称
-            api_key: API密钥值
-            provider: 提供商（如dashscope）
-            description: 描述信息
-            expires_at: 过期时间
-            
-        Returns:
-            是否添加成功
-        """
+            key_payload = json.dumps(self.keys, ensure_ascii=False).encode("utf-8")
+            self._write_secret(self.keys_file, self.fernet.encrypt(key_payload))
+            metadata_payload = json.dumps(self.metadata, ensure_ascii=False, indent=2).encode("utf-8")
+            self._write_secret(self.metadata_file, metadata_payload)
+            logger.debug("API keys saved")
+        except OSError as exc:
+            logger.error("Failed to save API keys: %s", exc)
+            raise ConfigurationError(f"Failed to save API keys: {exc}") from exc
+
+    @staticmethod
+    def _create_secret_exclusive(path: Path, payload: bytes) -> bool:
+        """Create ``path`` atomically, returning False when it already exists."""
+        path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            # 验证密钥格式
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            return False
+        try:
+            os.write(fd, payload)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        return True
+
+    @staticmethod
+    def _write_secret(path: Path, payload: bytes) -> None:
+        """Write a file atomically with owner-only permissions."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, path)
+        finally:
+            Path(temporary).unlink(missing_ok=True)
+
+    def add_api_key(self, key_name: str, api_key: str, provider: str = "dashscope",
+                    description: str = "", expires_at: Optional[datetime] = None) -> bool:
+        """Add an API key. Returns True on success."""
+        try:
             if not self._validate_api_key_format(api_key, provider):
-                raise ValidationError(f"无效的{provider} API密钥格式")
-            
-            # 检查密钥是否已存在
+                raise ValidationError(f"Invalid {provider} API key format")
             if key_name in self.keys:
-                logger.warning(f"密钥名称 '{key_name}' 已存在，将被覆盖")
-            
-            # 存储密钥信息
+                logger.warning("API key name '%s' already exists and will be replaced", key_name)
+
             self.keys[key_name] = {
                 "api_key": api_key,
                 "provider": provider,
@@ -147,152 +229,91 @@ class APIKeyManager:
                 "expires_at": expires_at.isoformat() if expires_at else None,
                 "last_used": None,
                 "usage_count": 0,
-                "is_active": True
+                "is_active": True,
             }
-            
-            # 更新元数据
             self.metadata["last_updated"] = datetime.now().isoformat()
             self.metadata["total_keys"] = len(self.keys)
-            
-            # 保存到文件
             self._save_keys()
-            
-            logger.info(f"成功添加API密钥: {key_name}")
+            logger.info("Added API key: %s", key_name)
             return True
-            
-        except Exception as e:
-            logger.error(f"添加API密钥失败: {e}")
+        except Exception as exc:
+            logger.error("Failed to add API key: %s", exc)
             raise
-    
+
     def get_api_key(self, key_name: str) -> Optional[str]:
-        """
-        获取API密钥
-        
-        Args:
-            key_name: 密钥名称
-            
-        Returns:
-            API密钥值，如果不存在或已过期则返回None
-        """
+        """Return a key value, or None when missing, inactive or expired."""
         if key_name not in self.keys:
             return None
-        
+
         key_info = self.keys[key_name]
-        
-        # 检查是否激活
         if not key_info.get("is_active", True):
-            logger.warning(f"API密钥 '{key_name}' 已停用")
+            logger.warning("API key '%s' is inactive", key_name)
             return None
-        
-        # 检查是否过期
+
         if key_info.get("expires_at"):
             expires_at = datetime.fromisoformat(key_info["expires_at"])
             if datetime.now() > expires_at:
-                logger.warning(f"API密钥 '{key_name}' 已过期")
+                logger.warning("API key '%s' has expired", key_name)
                 return None
-        
-        # 更新使用统计
+
         key_info["last_used"] = datetime.now().isoformat()
         key_info["usage_count"] = key_info.get("usage_count", 0) + 1
         self._save_keys()
-        
         return key_info["api_key"]
-    
+
     def get_active_api_key(self, provider: str = "dashscope") -> Optional[str]:
-        """
-        获取活跃的API密钥
-        
-        Args:
-            provider: 提供商
-            
-        Returns:
-            活跃的API密钥，如果没有则返回None
-        """
+        """Return the most recently used active key for a provider."""
         active_keys = []
-        
         for key_name, key_info in self.keys.items():
-            if (key_info.get("provider") == provider and 
-                key_info.get("is_active", True)):
-                
-                # 检查是否过期
-                if key_info.get("expires_at"):
-                    expires_at = datetime.fromisoformat(key_info["expires_at"])
-                    if datetime.now() > expires_at:
-                        continue
-                
-                active_keys.append((key_name, key_info))
-        
+            if key_info.get("provider") != provider or not key_info.get("is_active", True):
+                continue
+            if key_info.get("expires_at"):
+                expires_at = datetime.fromisoformat(key_info["expires_at"])
+                if datetime.now() > expires_at:
+                    continue
+            active_keys.append((key_name, key_info))
+
         if not active_keys:
             return None
-        
-        # 优先返回最近使用的密钥
-        active_keys.sort(key=lambda x: x[1].get("last_used", ""), reverse=True)
+
+        active_keys.sort(key=lambda item: item[1].get("last_used", ""), reverse=True)
         return active_keys[0][1]["api_key"]
-    
+
     def remove_api_key(self, key_name: str) -> bool:
-        """
-        删除API密钥
-        
-        Args:
-            key_name: 密钥名称
-            
-        Returns:
-            是否删除成功
-        """
+        """Remove a key. Returns False when it does not exist."""
         if key_name not in self.keys:
-            logger.warning(f"API密钥 '{key_name}' 不存在")
+            logger.warning("API key '%s' does not exist", key_name)
             return False
-        
+
         del self.keys[key_name]
         self.metadata["last_updated"] = datetime.now().isoformat()
         self.metadata["total_keys"] = len(self.keys)
         self._save_keys()
-        
-        logger.info(f"成功删除API密钥: {key_name}")
+        logger.info("Removed API key: %s", key_name)
         return True
-    
+
     def update_api_key(self, key_name: str, **updates) -> bool:
-        """
-        更新API密钥信息
-        
-        Args:
-            key_name: 密钥名称
-            **updates: 要更新的字段
-            
-        Returns:
-            是否更新成功
-        """
+        """Update non-secret metadata for a key."""
         if key_name not in self.keys:
-            logger.warning(f"API密钥 '{key_name}' 不存在")
+            logger.warning("API key '%s' does not exist", key_name)
             return False
-        
-        # 允许更新的字段
+
         allowed_fields = ["description", "expires_at", "is_active"]
-        
         for field, value in updates.items():
             if field in allowed_fields:
-                if field == "expires_at" and value is not None:
-                    if isinstance(value, datetime):
-                        value = value.isoformat()
+                if field == "expires_at" and value is not None and isinstance(value, datetime):
+                    value = value.isoformat()
                 self.keys[key_name][field] = value
-        
+
         self.metadata["last_updated"] = datetime.now().isoformat()
         self._save_keys()
-        
-        logger.info(f"成功更新API密钥: {key_name}")
+        logger.info("Updated API key: %s", key_name)
         return True
-    
+
     def list_api_keys(self) -> List[Dict[str, Any]]:
-        """
-        列出所有API密钥（不包含实际密钥值）
-        
-        Returns:
-            API密钥信息列表
-        """
+        """List key metadata without exposing key values."""
         result = []
-        
         for key_name, key_info in self.keys.items():
-            # 不返回实际的API密钥值
             safe_info = {
                 "name": key_name,
                 "provider": key_info.get("provider"),
@@ -301,194 +322,127 @@ class APIKeyManager:
                 "expires_at": key_info.get("expires_at"),
                 "last_used": key_info.get("last_used"),
                 "usage_count": key_info.get("usage_count", 0),
-                "is_active": key_info.get("is_active", True)
+                "is_active": key_info.get("is_active", True),
             }
-            
-            # 检查是否过期
             if key_info.get("expires_at"):
                 expires_at = datetime.fromisoformat(key_info["expires_at"])
                 safe_info["is_expired"] = datetime.now() > expires_at
             else:
                 safe_info["is_expired"] = False
-            
             result.append(safe_info)
-        
         return result
-    
+
     def test_api_key(self, key_name: str) -> Dict[str, Any]:
-        """
-        测试API密钥
-        
-        Args:
-            key_name: 密钥名称
-            
-        Returns:
-            测试结果
-        """
+        """Run a local format check for a stored key."""
         api_key = self.get_api_key(key_name)
         if not api_key:
-            return {
-                "success": False,
-                "error": "密钥不存在或已过期"
-            }
-        
+            return {"success": False, "error": "Key does not exist or has expired"}
+
         try:
-            # 这里可以添加实际的API测试逻辑
-            # 目前只是简单的格式验证
-            if self._validate_api_key_format(api_key, "dashscope"):
-                return {
-                    "success": True,
-                    "message": "API密钥格式正确"
-                }
-            else:
-                return {
-                    "success": False,
-                    "error": "API密钥格式不正确"
-                }
-        except Exception as e:
-            return {
-                "success": False,
-                "error": f"测试失败: {str(e)}"
-            }
-    
+            provider = self.keys.get(key_name, {}).get("provider", "dashscope")
+            if self._validate_api_key_format(api_key, provider):
+                return {"success": True, "message": "API key format is valid"}
+            return {"success": False, "error": "API key format is invalid"}
+        except Exception as exc:  # noqa: BLE001 - report, do not raise
+            return {"success": False, "error": f"Test failed: {exc}"}
+
     def _validate_api_key_format(self, api_key: str, provider: str) -> bool:
-        """
-        验证API密钥格式
-        
-        Args:
-            api_key: API密钥
-            provider: 提供商
-            
-        Returns:
-            格式是否正确
-        """
+        """Check basic per-provider key shape before storing it."""
         if not api_key or len(api_key.strip()) < 10:
             return False
-        
         if provider == "dashscope":
-            # DashScope API密钥通常是sk-开头的字符串
             return api_key.startswith("sk-") and len(api_key) >= 20
-        
-        # 其他提供商可以添加相应的验证逻辑
         return True
-    
+
     def rotate_api_key(self, key_name: str, new_api_key: str) -> bool:
-        """
-        轮换API密钥
-        
-        Args:
-            key_name: 密钥名称
-            new_api_key: 新的API密钥
-            
-        Returns:
-            是否轮换成功
-        """
+        """Replace a stored key value and reset its usage counters."""
         if key_name not in self.keys:
-            logger.warning(f"API密钥 '{key_name}' 不存在")
+            logger.warning("API key '%s' does not exist", key_name)
             return False
-        
+
         old_key_info = self.keys[key_name]
-        
-        # 验证新密钥格式
         if not self._validate_api_key_format(new_api_key, old_key_info.get("provider", "dashscope")):
-            raise ValidationError("新API密钥格式不正确")
-        
-        # 更新密钥
+            raise ValidationError("The new API key format is invalid")
+
         self.keys[key_name]["api_key"] = new_api_key
         self.keys[key_name]["rotated_at"] = datetime.now().isoformat()
         self.keys[key_name]["last_used"] = None
         self.keys[key_name]["usage_count"] = 0
-        
         self.metadata["last_updated"] = datetime.now().isoformat()
         self._save_keys()
-        
-        logger.info(f"成功轮换API密钥: {key_name}")
+        logger.info("Rotated API key: %s", key_name)
         return True
-    
+
     def get_usage_statistics(self) -> Dict[str, Any]:
-        """
-        获取使用统计
-        
-        Returns:
-            使用统计信息
-        """
+        """Return aggregate key usage statistics."""
         total_keys = len(self.keys)
-        active_keys = sum(1 for k in self.keys.values() if k.get("is_active", True))
+        active_keys = sum(1 for key in self.keys.values() if key.get("is_active", True))
         expired_keys = 0
         total_usage = 0
-        
+
         for key_info in self.keys.values():
             if key_info.get("expires_at"):
                 expires_at = datetime.fromisoformat(key_info["expires_at"])
                 if datetime.now() > expires_at:
                     expired_keys += 1
-            
             total_usage += key_info.get("usage_count", 0)
-        
+
         return {
             "total_keys": total_keys,
             "active_keys": active_keys,
             "expired_keys": expired_keys,
             "total_usage": total_usage,
-            "last_updated": self.metadata.get("last_updated")
+            "last_updated": self.metadata.get("last_updated"),
         }
-    
+
     def cleanup_expired_keys(self) -> int:
-        """
-        清理过期的API密钥
-        
-        Returns:
-            清理的密钥数量
-        """
+        """Remove expired keys and return how many were removed."""
         cleaned_count = 0
         current_time = datetime.now()
-        
         keys_to_remove = []
-        
+
         for key_name, key_info in self.keys.items():
             if key_info.get("expires_at"):
                 expires_at = datetime.fromisoformat(key_info["expires_at"])
                 if current_time > expires_at:
                     keys_to_remove.append(key_name)
-        
+
         for key_name in keys_to_remove:
             self.remove_api_key(key_name)
             cleaned_count += 1
-        
+
         if cleaned_count > 0:
-            logger.info(f"清理了 {cleaned_count} 个过期的API密钥")
-        
+            logger.info("Removed %d expired API keys", cleaned_count)
         return cleaned_count
 
-# 全局API密钥管理器实例
-api_key_manager = APIKeyManager()
+
+_api_key_manager: Optional[APIKeyManager] = None
+
+
+def get_api_key_manager() -> APIKeyManager:
+    """Return the process-wide manager, creating it on first use."""
+    global _api_key_manager
+    if _api_key_manager is None:
+        _api_key_manager = APIKeyManager()
+    return _api_key_manager
+
+
+def __getattr__(name: str) -> Any:
+    # Preserve the historical ``api_key_manager`` module attribute without
+    # constructing it (and possibly failing) at import time.
+    if name == "api_key_manager":
+        return get_api_key_manager()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 def get_api_key(key_name: Optional[str] = None, provider: str = "dashscope") -> Optional[str]:
-    """
-    获取API密钥的便捷函数
-    
-    Args:
-        key_name: 密钥名称，如果为None则获取活跃密钥
-        provider: 提供商
-        
-    Returns:
-        API密钥
-    """
+    """Return a named key, or the most recent active key for a provider."""
+    manager = get_api_key_manager()
     if key_name:
-        return api_key_manager.get_api_key(key_name)
-    else:
-        return api_key_manager.get_active_api_key(provider)
+        return manager.get_api_key(key_name)
+    return manager.get_active_api_key(provider)
+
 
 def set_api_key(api_key: str, key_name: str = "default", provider: str = "dashscope") -> bool:
-    """
-    设置API密钥的便捷函数
-    
-    Args:
-        api_key: API密钥
-        key_name: 密钥名称
-        provider: 提供商
-        
-    Returns:
-        是否设置成功
-    """
-    return api_key_manager.add_api_key(key_name, api_key, provider) 
+    """Store an API key through the shared manager."""
+    return get_api_key_manager().add_api_key(key_name, api_key, provider)

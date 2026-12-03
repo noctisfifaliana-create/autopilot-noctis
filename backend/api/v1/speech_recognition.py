@@ -475,7 +475,7 @@ async def delete_whisper_model(model_name: str):
         # 检查模型是否存在
         model_info = model_manager.get_model_info(model_name)
         if not model_info or model_info.status != ModelStatus.DOWNLOADED:
-            raise HTTPException(status_code=404, detail=f"模型 {model_name} 不存在")
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
         
         # 删除模型
         success = model_manager.delete_model(model_name)
@@ -483,7 +483,7 @@ async def delete_whisper_model(model_name: str):
         if success:
             return {"message": f"模型 {model_name} 已删除", "success": True}
         else:
-            raise HTTPException(status_code=500, detail=f"删除模型 {model_name} 失败")
+            raise HTTPException(status_code=500, detail=f"删除模型失败: {model_name}")
         
     except HTTPException:
         raise
@@ -500,7 +500,7 @@ async def get_model_status(model_name: str):
         model_info = model_manager.get_model_info(model_name)
         
         if not model_info:
-            raise HTTPException(status_code=404, detail=f"模型 {model_name} 不存在")
+            raise HTTPException(status_code=404, detail=f"模型不存在: {model_name}")
         
         return {
             "name": model_info.name,

@@ -29,5 +29,5 @@ export default function TitleArtwork({projectId, draft}: {projectId:string; draf
     },250)
     return ()=>{clearTimeout(timer);controller.abort();urls.forEach(url=>URL.revokeObjectURL(url))}
   },[projectId,signature,retry])
-  return <>{mask && <div className="studio-title-backdrop" style={{maskImage:`url(${mask})`,WebkitMaskImage:`url(${mask})`}}/>}{image && <img className="studio-title-art" src={image} alt={t("标题排版预览")}/>}{error && <div className="studio-title-status" role="alert">{error}<button type="button" onClick={()=>setRetry(v=>v+1)}>{t("重试")}</button></div>}{!image&&!error&&<span className="studio-title-status">{t("生成文字预览…")}</span>}</>
+  return <>{mask && <div className="studio-title-backdrop" style={{maskImage:`url(${mask})`,WebkitMaskImage:`url(${mask})`}}/>}{image && <img className="studio-title-art" src={image} alt={t("标题排版预览")}/>}{error && <div className="studio-title-status" role="alert">{t(error)}<button type="button" onClick={()=>setRetry(v=>v+1)}>{t("重试")}</button></div>}{!image&&!error&&<span className="studio-title-status">{t("生成文字预览…")}</span>}</>
 }

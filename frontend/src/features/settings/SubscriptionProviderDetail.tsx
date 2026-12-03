@@ -247,7 +247,7 @@ export default function SubscriptionProviderDetail({
 
       {error && (
         <p className="ac-inline-error" role="alert">
-          {error}
+          {t(error)}
         </p>
       )}
 

@@ -1,6 +1,6 @@
 # AutoClip Privacy Policy
 
-*[中文版 →](./PRIVACY.md)*
+*[中文版 →](./PRIVACY.md) · [Version française →](./PRIVACY.fr.md)*
 
 **Effective Date: June 3, 2026**
 **Last Updated: October 9, 2026**

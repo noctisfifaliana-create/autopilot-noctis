@@ -21,6 +21,7 @@ import uk from './locales/uk.json'
 import hi from './locales/hi.json'
 import ar from './locales/ar.json'
 import { resolveLanguage, readPreference, LANGUAGE_STORAGE_KEY, type LanguagePreference } from './language'
+import { detailTemplate } from './detailTemplate'
 import { setPromoLocale } from '../features/settings/sponsorPromoState'
 
 export const languages = [
@@ -65,7 +66,19 @@ void i18n.use(initReactI18next).init({
   react: { useSuspense: false },
 })
 
-export const t = (key: string, values?: Record<string, unknown>): string => i18n.t(key, values ?? {}) as string
+export const t = (key: string, values?: Record<string, unknown>): string => {
+  const direct = i18n.t(key, values ?? {}) as string
+  if (direct !== key || values) return direct
+  // Backend error details append a runtime value to a static Chinese prefix
+  // ("获取失败: timeout"). Translate the prefix and keep the value verbatim;
+  // unknown prefixes fall through unchanged.
+  const template = detailTemplate(key)
+  if (template) {
+    const translated = i18n.t(template.key, { error: template.error }) as string
+    if (translated !== template.key) return translated
+  }
+  return direct
+}
 export const getLocale = () => localeTags[i18n.language as keyof typeof localeTags] ?? 'en'
 const updateDocument = () => {
   document.documentElement.lang = getLocale()
